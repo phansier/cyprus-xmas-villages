@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Cyprus Christmas Villages</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar" id="topbar">
+  <h1><a href="#" id="home">🎄 Cyprus Christmas Villages</a></h1>
+  <div id="days"></div>
+  <div class="chips" id="chips"></div>
+  <label class="chip truck-toggle" id="truckLabel"><input type="checkbox" id="truckToggle" checked> 🚚 Coca-Cola truck</label>
+</header>
+
+<!-- Map view -->
+<main class="layout" id="mapView">
+  <div id="map"></div>
+  <aside class="side">
+    <div class="side-head" id="sideHead"></div>
+    <ul class="vlist" id="vlist"></ul>
+    <div class="side-head" id="truckList"></div>
+  </aside>
+</main>
+
+<!-- Village view (#<village-id>) -->
+<div class="page" id="villageView" hidden>
+  <a href="#" class="backlink">← Back to map</a>
+  <section class="hero" id="hero"></section>
+  <div class="summary" id="summary"></div>
+  <div class="card" id="tt"></div>
+  <div class="note" id="note"></div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="common.js"></script>
+<script>
+(async function () {
+  const { villages, events, truck } = await loadData();
+  const params = new URLSearchParams(location.search);
+  let date = params.get("date") || todayISO();
+  const cats = activeCats();
+  let showTruck = store("truck") !== false;
+  const $ = id => document.getElementById(id);
+  $("truckToggle").checked = showTruck;
+  const setTopbarH = () => document.documentElement.style.setProperty("--topbar-h", $("topbar").offsetHeight + "px");
+  setTopbarH(); addEventListener("resize", setTopbarH);
+
+  // ---------- map ----------
+  // Local dev: OpenStreetMap tiles. Published (tiles blocked): embedded coastline + town labels.
+  const local = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && !params.has("outline"); // ?outline = test published look
+  const map = L.map("map", { zoomSnap: 0.25, attributionControl: local });
+  if (local) {
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom: 18, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+    }).addTo(map);
+  } else {
+    $("map").classList.add("outline-map");
+    // coastline first, then roads + Green Line on top of it
+    fetch("data/cyprus.json").then(r => r.json()).then(island => {
+      // one shape per piece, so overlapping pieces don't cancel each other out (even-odd fill)
+      const geo = { type: "FeatureCollection", features: island.geometry.coordinates.map(c =>
+        ({ type: "Feature", properties: {}, geometry: { type: "Polygon", coordinates: c } })) };
+      // two passes: a wide coast-coloured outline, then the land fill on top, which hides
+      // the seams between the pieces (Republic, north, British bases, buffer zone)
+      L.geoJSON(geo, { interactive: false, style: { className: "coast", weight: 3.5 } }).addTo(map);
+      L.geoJSON(geo, { interactive: false, style: { className: "land", weight: 1.6 } }).addTo(map);
+      return fetch("data/roads.json").then(r => r.json());
+    }).then(net => {
+      const roadPane = map.createPane("roads"); roadPane.style.zIndex = 410; roadPane.style.pointerEvents = "none";
+      // B roads under A roads
+      [...net.roads].sort((a, b) => (a.ref[0] === "A") - (b.ref[0] === "A")).forEach(r => {
+        const motorway = r.ref[0] === "A";
+        L.polyline(r.lines, { pane: "roads", interactive: false, className: motorway ? "road-a" : "road-b",
+          weight: motorway ? 3 : 1.6, smoothFactor: 1 }).addTo(map);
+        // one label on the longest piece, at its middle point
+        const longest = r.lines.reduce((a, b) => (b.length > a.length ? b : a));
+        const mid = longest[Math.floor(longest.length / 2)];
+        L.marker(mid, { pane: "roads", interactive: false, keyboard: false,
+          icon: L.divIcon({ className: "road-ref", html: `<span class="${motorway ? "a" : "b"}">${r.ref}</span>`, iconSize: [0, 0] }) }).addTo(map);
+      });
+      if (net.green_line) {
+        L.polyline(net.green_line, { pane: "roads", interactive: false, className: "green-line", weight: 2.5, dashArray: "6 5" }).addTo(map);
+      }
+    }).catch(() => {});
+    [["Nicosia", 35.17, 33.36], ["Limassol", 34.69, 33.04], ["Larnaca", 34.92, 33.63], ["Paphos", 34.77, 32.42],
+     ["Ayia Napa", 34.99, 34.0], ["Polis", 35.035, 32.43], ["Kyrenia", 35.335, 33.32], ["Famagusta", 35.12, 33.94],
+     ["▲ Troodos", 34.936, 32.87]].forEach(([n, la, lo]) =>
+      L.marker([la, lo], { interactive: false, keyboard: false,
+        icon: L.divIcon({ className: "town", html: `<span>${n}</span>`, iconSize: [0, 0] }) }).addTo(map));
+  }
+  map.fitBounds(L.latLngBounds(villages.map(v => [v.lat, v.lon])).pad(0.15));
+
+  const vLayer = L.layerGroup().addTo(map);
+  const tLayer = L.layerGroup().addTo(map);
+  const markers = {};
+
+  function popupHtml(v) {
+    const evs = eventsFor(events, v.id, date, cats);
+    const open = isOpen(v, date);
+    return `<div class="pop">
+      <h3>${esc(v.name)}</h3>
+      <div class="sub">${prettyDate(date)} ${open === false ? '· <span class="badge-closed">closed</span>' : ""}</div>
+      ${renderTimetable(evs, { date, compact: true })}
+      <div class="btns">
+        <a class="btn" href="#${v.id}">Full timetable →</a>
+        <a class="btn ghost" href="${directionsUrl(v)}" target="_blank" rel="noopener">🚗 Directions</a>
+      </div></div>`;
+  }
+
+  function drawMap() {
+    vLayer.clearLayers(); tLayer.clearLayers();
+    const rows = villages.map(v => {
+      const evs = eventsFor(events, v.id, date, cats);
+      return { v, evs, n: countable(evs).length, open: isOpen(v, date) };
+    }).sort((a, b) => (b.open !== false) - (a.open !== false) || b.n - a.n || a.v.name.localeCompare(b.v.name));
+
+    rows.forEach(({ v, n, open }) => {
+      const closed = open === false;
+      const html = `<div class="pin side-${v.label_side || "right"}"><span class="n">${closed ? "–" : n}</span><span class="lbl">${esc(v.short || v.name)}</span></div>`;
+      const m = L.marker([v.lat, v.lon], { title: `${v.name}: ${closed ? "closed" : n + " activities"}`,
+        icon: L.divIcon({ className: `vmark ${closed ? "closed" : ""} ${v.official === false ? "unofficial" : ""}`, html, iconSize: [0, 0] }),
+        zIndexOffset: closed ? 0 : 100 + n,
+      }).bindPopup(() => popupHtml(v), { maxWidth: 320, autoPanPaddingTopLeft: [10, 70] });
+      m.addTo(vLayer); markers[v.id] = m;
+    });
+
+    $("sideHead").innerHTML = `<b>${prettyDate(date)}</b> · villages by number of activities (workshops excluded)`;
+    $("vlist").innerHTML = rows.map(({ v, evs, n, open }) => `
+      <li class="vrow ${open === false ? "closed" : ""}" data-id="${v.id}">
+        <div class="count">${open === false ? "–" : n}</div>
+        <div class="vinfo"><div class="name">${esc(v.name)}${v.official === false ? " <small>(unofficial)</small>" : ""}</div>
+          <div class="mini">${open === false ? "Closed this day" : (catBreakdown(evs) || "No timed activities")}</div></div>
+        <a class="go" href="#${v.id}">Timetable →</a>
+      </li>`).join("");
+
+    const stops = showTruck ? truck.stops.filter(s => s.date === date) : [];
+    stops.forEach(s => L.marker([s.lat, s.lon], {
+      icon: L.divIcon({ className: "", html: `<div class="tmark">🚚</div>`, iconSize: [0, 0] }), zIndexOffset: -100,
+    }).bindPopup(`<div class="pop"><h3>🚚 Coca-Cola Christmas Truck</h3><div class="sub">${prettyDate(s.date)}</div>
+        <b>${s.start}–${s.end}</b><br>${esc(s.place)}<br><small class="muted">${esc(s.greek)}</small></div>`).addTo(tLayer));
+    $("truckList").innerHTML = stops.length
+      ? `<b>🚚 Coca-Cola truck this day:</b><br>` + stops.map(s => `${s.start}–${s.end} · ${esc(s.place)}`).join("<br>") +
+        `<br><a href="${truck.source}" target="_blank" rel="noopener">source</a>`
+      : (showTruck ? `🚚 No Coca-Cola truck stops on this day.` : "");
+  }
+
+  $("vlist").addEventListener("click", ev => {
+    if (ev.target.closest("a")) return;
+    const row = ev.target.closest(".vrow"); if (!row) return;
+    const v = villages.find(x => x.id === row.dataset.id);
+    map.flyTo([v.lat, v.lon], Math.max(map.getZoom(), 10), { duration: .5 });
+    markers[v.id].openPopup();
+    if (innerWidth <= 820) $("map").scrollIntoView({ behavior: "smooth", block: "start" });
+  });
+  $("truckToggle").onchange = e => { showTruck = e.target.checked; store("truck", showTruck); drawMap(); };
+
+  // ---------- village view ----------
+  let current = null; // village shown in the village view, or null for the map
+  function drawVillage() {
+    const v = current;
+    $("hero").innerHTML = `
+      <h2>${esc(v.name)}</h2>
+      <div class="meta">${esc(v.district || "")}${v.official === false ? " · unofficial" : ""}${v.opening_hours ? " · " + esc(v.opening_hours) : ""}</div>
+      <div class="links">
+        <a class="btn" href="${directionsUrl(v)}" target="_blank" rel="noopener">🚗 Directions</a>
+        ${v.url ? `<a class="btn ghost" href="${v.url}" target="_blank" rel="noopener">Official page</a>` : ""}
+        ${v.pdf && local ? `<a class="btn ghost" href="${encodeURI(v.pdf)}" target="_blank" rel="noopener">Programme PDF</a>` : ""}
+      </div>`;
+    const all = eventsFor(events, v.id, date, null);
+    const evs = all.filter(e => cats.has(e.category));
+    const open = isOpen(v, date);
+    const hidden = all.length - evs.length;
+    $("summary").innerHTML = `<b>${prettyDate(date)}</b>` +
+      (open === false ? `<span class="badge-closed">closed this day</span>` : "") +
+      `<span>${countable(evs).length} timed activities ${catBreakdown(evs)}</span>` +
+      (hidden ? `<span>(${hidden} more not matching the picked tags)</span>` : "");
+    $("tt").innerHTML = renderTimetable(evs, { date });
+    $("note").textContent = v.notes ? "ℹ️ " + v.notes : "";
+  }
+
+  // ---------- routing (#village-id) & shared controls ----------
+  function route() {
+    const id = location.hash.slice(1);
+    current = villages.find(v => v.id === id) || null;
+    $("mapView").hidden = !!current;
+    $("villageView").hidden = !current;
+    $("truckLabel").hidden = !!current;
+    document.title = current ? `${current.name} – Christmas Village` : "Cyprus Christmas Villages";
+    map.closePopup();
+    if (current) { drawVillage(); scrollTo(0, 0); }
+    else { drawMap(); setTimeout(() => map.invalidateSize(), 0); }
+    drawDays();
+    setTopbarH();
+  }
+  const redraw = () => (current ? drawVillage() : (map.closePopup(), drawMap()));
+
+  // calendar counts: whole island on the map, the one village on its page (timed activities, picked tags)
+  const dayCount = d => events.filter(e => e.date === d && e.start && cats.has(e.category) && (!current || e.village === current.id)).length;
+  const drawDays = renderDaySwitch($("days"), () => date, d => {
+    date = d;
+    if (local) { const u = new URL(location); u.searchParams.set("date", d); history.replaceState(null, "", u); }
+    redraw();
+  }, dayCount);
+  renderChips($("chips"), cats, () => { redraw(); drawDays(); });
+  addEventListener("hashchange", route);
+  route();
+})();
+</script>
+</body>
+</html>
