@@ -5,6 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Cyprus Christmas Villages</title>
 <meta name="claude:viewport-fit-sides" content="cover">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#b3261e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Xmas Villages">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -12,6 +20,7 @@
   <h1><a href="#" id="home">🎄 Cyprus Christmas Villages</a></h1>
   <div id="days"></div>
   <div class="chips" id="chips"></div>
+  <span class="offline-badge" id="offline" hidden>Offline · saved programme</span>
   <label class="chip truck-toggle" id="truckLabel"><input type="checkbox" id="truckToggle" checked> 🚚 Coca-Cola truck</label>
 </header>
 
@@ -34,6 +43,16 @@
   <div class="note" id="note"></div>
 </div>
 
+<script>
+// Offline support (PWA). Skipped on localhost unless ?sw, so local edits show up immediately.
+if ("serviceWorker" in navigator && (!/^(localhost|127\.0\.0\.1)$/.test(location.hostname) || /[?&]sw\b/.test(location.search))) {
+  addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
+}
+(function () {
+  const show = () => { const b = document.getElementById("offline"); if (b) b.hidden = navigator.onLine; };
+  addEventListener("online", show); addEventListener("offline", show); show();
+})();
+</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="common.js"></script>
 <script>

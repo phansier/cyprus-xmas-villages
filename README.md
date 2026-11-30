@@ -47,3 +47,12 @@ Then add its activities to `events`:
 {"village": "myvillage", "date": "2026-12-19", "start": "17:00", "end": "19:00",
  "title": "Live music", "description": "", "location": "Square", "category": "music"}
 ```
+
+## Offline / installable (PWA)
+
+`manifest.webmanifest` + `sw.js` make the site installable ("Add to Home Screen") and usable offline.
+- Page and `data/*.json` are fetched **network first**: when online you always get the latest programme / truck schedule; offline you get the last saved copy (an "Offline · saved programme" badge shows).
+- JS, CSS, icons and Leaflet come from the cache and refresh in the background (a code change shows on the second load). Bump `VERSION` in `sw.js` when you add files to the precache list.
+- The service worker is skipped on localhost unless you add `?sw` to the URL.
+
+Icons: `icons/icon.svg` is the source; PNG sizes were rendered from it.

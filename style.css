@@ -118,6 +118,10 @@ button { font: inherit; color: inherit; }
 .chip.on { background: var(--text); color: var(--bg); border-color: var(--text); font-weight: 600; }
 .chip.all { font-weight: 600; }
 .truck-toggle { cursor: pointer; }
+.offline-badge {
+  font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 999px;
+  background: var(--surface-2); color: var(--muted); border: 1px dashed var(--muted);
+}
 .truck-toggle input { margin: 0; }
 
 /* ---------- map page ---------- */

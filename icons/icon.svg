@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="112" fill="#b3261e"/>
+  <!-- map pin holding a Christmas tree -->
+  <path d="M256 456c-12 0-150-150-150-262a150 150 0 0 1 300 0c0 112-138 262-150 262z" fill="#fff"/>
+  <path d="M256 92l-34 54h20l-44 62h26l-52 70h168l-52-70h26l-44-62h20z" fill="#1d6b47"/>
+  <rect x="242" y="278" width="28" height="34" rx="4" fill="#6b4226"/>
+  <path d="M256 66l8 17 18 2-13 12 4 18-17-9-17 9 4-18-13-12 18-2z" fill="#f2b61f"/>
+</svg>
