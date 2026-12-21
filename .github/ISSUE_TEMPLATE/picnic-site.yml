@@ -1,0 +1,57 @@
+name: Picnic site correction
+description: Fix the position, name or features of a picnic site on the picnic map (beta).
+title: "Picnic site: "
+labels: ["picnic"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for helping! The fields below were filled in from the map. Change what's wrong and say how you know.
+  - type: input
+    id: site_id
+    attributes:
+      label: Site id
+      description: From data/picnic.json. Leave as it is.
+    validations:
+      required: true
+  - type: input
+    id: name
+    attributes:
+      label: Name
+    validations:
+      required: true
+  - type: input
+    id: coords
+    attributes:
+      label: Coordinates (lat, lon)
+      description: "Tip: in Google Maps, long-press the spot and copy the numbers."
+    validations:
+      required: true
+  - type: textarea
+    id: features
+    attributes:
+      label: Features
+      description: Tick what the site has. "(unknown)" means we don't know yet.
+    validations:
+      required: true
+  - type: textarea
+    id: change
+    attributes:
+      label: What should change?
+      placeholder: "e.g. There is no drinking water any more; the grills were removed in 2026."
+    validations:
+      required: true
+  - type: dropdown
+    id: evidence
+    attributes:
+      label: How do you know?
+      options:
+        - I was there
+        - A sign or official source (link below)
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: links
+    attributes:
+      label: Links or photos (optional)

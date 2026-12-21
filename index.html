@@ -22,6 +22,9 @@
   <div class="chips" id="chips"></div>
   <span class="offline-badge" id="offline" hidden>Offline · saved programme</span>
   <label class="chip truck-toggle" id="truckLabel"><input type="checkbox" id="truckToggle" checked> 🚚 Coca-Cola truck</label>
+  <span class="spacer"></span>
+  <a class="iconbtn" href="picnic.html" title="Picnic sites (beta)" aria-label="Picnic sites (beta)">🔥</a>
+  <a class="iconbtn" href="https://github.com/phansier/cyprus-xmas-villages" target="_blank" rel="noopener" title="Source on GitHub" aria-label="Source on GitHub" id="ghLink"></a>
 </header>
 
 <!-- Map view -->
@@ -63,53 +66,15 @@ if ("serviceWorker" in navigator && (!/^(localhost|127\.0\.0\.1)$/.test(location
   const cats = activeCats();
   let showTruck = store("truck") !== false;
   const $ = id => document.getElementById(id);
+  $("ghLink").innerHTML = GITHUB_ICON;
   $("truckToggle").checked = showTruck;
   const setTopbarH = () => document.documentElement.style.setProperty("--topbar-h", $("topbar").offsetHeight + "px");
   setTopbarH(); addEventListener("resize", setTopbarH);
 
   // ---------- map ----------
-  // Local dev: OpenStreetMap tiles. Published (tiles blocked): embedded coastline + town labels.
-  const local = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && !params.has("outline"); // ?outline = test published look
-  const map = L.map("map", { zoomSnap: 0.25, attributionControl: local });
-  if (local) {
-    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-      maxZoom: 18, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
-    }).addTo(map);
-  } else {
-    $("map").classList.add("outline-map");
-    // coastline first, then roads + Green Line on top of it
-    fetch("data/cyprus.json").then(r => r.json()).then(island => {
-      // one shape per piece, so overlapping pieces don't cancel each other out (even-odd fill)
-      const geo = { type: "FeatureCollection", features: island.geometry.coordinates.map(c =>
-        ({ type: "Feature", properties: {}, geometry: { type: "Polygon", coordinates: c } })) };
-      // two passes: a wide coast-coloured outline, then the land fill on top, which hides
-      // the seams between the pieces (Republic, north, British bases, buffer zone)
-      L.geoJSON(geo, { interactive: false, style: { className: "coast", weight: 3.5 } }).addTo(map);
-      L.geoJSON(geo, { interactive: false, style: { className: "land", weight: 1.6 } }).addTo(map);
-      return fetch("data/roads.json").then(r => r.json());
-    }).then(net => {
-      const roadPane = map.createPane("roads"); roadPane.style.zIndex = 410; roadPane.style.pointerEvents = "none";
-      // B roads under A roads
-      [...net.roads].sort((a, b) => (a.ref[0] === "A") - (b.ref[0] === "A")).forEach(r => {
-        const motorway = r.ref[0] === "A";
-        L.polyline(r.lines, { pane: "roads", interactive: false, className: motorway ? "road-a" : "road-b",
-          weight: motorway ? 3 : 1.6, smoothFactor: 1 }).addTo(map);
-        // one label on the longest piece, at its middle point
-        const longest = r.lines.reduce((a, b) => (b.length > a.length ? b : a));
-        const mid = longest[Math.floor(longest.length / 2)];
-        L.marker(mid, { pane: "roads", interactive: false, keyboard: false,
-          icon: L.divIcon({ className: "road-ref", html: `<span class="${motorway ? "a" : "b"}">${r.ref}</span>`, iconSize: [0, 0] }) }).addTo(map);
-      });
-      if (net.green_line) {
-        L.polyline(net.green_line, { pane: "roads", interactive: false, className: "green-line", weight: 2.5, dashArray: "6 5" }).addTo(map);
-      }
-    }).catch(() => {});
-    [["Nicosia", 35.17, 33.36], ["Limassol", 34.69, 33.04], ["Larnaca", 34.92, 33.63], ["Paphos", 34.77, 32.42],
-     ["Ayia Napa", 34.99, 34.0], ["Polis", 35.035, 32.43], ["Kyrenia", 35.335, 33.32], ["Famagusta", 35.12, 33.94],
-     ["▲ Troodos", 34.936, 32.87]].forEach(([n, la, lo]) =>
-      L.marker([la, lo], { interactive: false, keyboard: false,
-        icon: L.divIcon({ className: "town", html: `<span>${n}</span>`, iconSize: [0, 0] }) }).addTo(map));
-  }
+  // Local dev: OpenStreetMap tiles. Published (tiles blocked): embedded coastline + town labels (common.js).
+  const map = L.map("map", { zoomSnap: 0.25, attributionControl: /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && !params.has("outline") });
+  const local = drawBaseMap(map, $("map"));
   map.fitBounds(L.latLngBounds(villages.map(v => [v.lat, v.lon])).pad(0.15));
 
   const vLayer = L.layerGroup().addTo(map);

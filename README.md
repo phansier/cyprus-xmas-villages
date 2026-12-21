@@ -22,6 +22,8 @@ Test helpers: `?today=2026-12-20` pretends it's that date, `?now=18:00` pretends
 | `index.html#<id>` (e.g. `#lefkara`) | One village's timetable (same page, hash route) |
 | `common.js`, `style.css` | Shared code and styles |
 | `data/villages.json` | **The single data file**: villages + all activities (parsed once from the PDFs; workshops excluded) |
+| `picnic.html`, `picnic.js` | **Picnic sites (beta)**: map + list, opened by the 🔥 button on the main page |
+| `data/picnic.json` | Picnic sites (see below) |
 | `data/truck.json` | Coca-Cola truck stops, from https://www.coca-cola.com/cy/el/offerings/christmas-truck-tour |
 
 ## Categories
@@ -56,3 +58,23 @@ Then add its activities to `events`:
 - The service worker is skipped on localhost unless you add `?sw` to the URL.
 
 Icons: `icons/icon.svg` is the source; PNG sizes were rendered from it.
+
+## Picnic sites (beta)
+
+`picnic.html` shows picnic sites across Cyprus from `data/picnic.json`. Each site:
+
+```json
+{"id": "platania", "name": "Platania", "name_el": "Πλατάνια", "district": "Nicosia", "region": "republic",
+ "lat": 34.948036, "lon": 32.92907, "official": true, "status": "draft", "checked_on": null,
+ "tables": true, "grill": true, "no_fire": false, "water": true, "playground": true,
+ "capacity": 2900, "elevation_m": 1120, "notes": "", "sources": ["forestry", "monopatia", "osm"]}
+```
+
+- Features (`tables`, `grill`, `no_fire`, `water`, `playground`): `true`, `false` or `null` (unknown). Only `true` shows an icon.
+- `status`: every site starts as `"draft"`. After checking a site on the ground, set `"status": "checked"` and `"checked_on": "YYYY-MM-DD"`.
+- `official`: on the Cyprus Department of Forests picnic-site list. `tables` was set to `true` for those 45 sites; the rest are unknown.
+- `id` must stay stable: issue links use it. Open a site directly with `picnic.html#<id>`.
+
+Corrections and new sites come in as GitHub issues (label `picnic`), from the forms in `.github/ISSUE_TEMPLATE/`. The map's "Suggest a correction" button pre-fills the form with the site's id, name, coordinates and features. Apply accepted changes to `data/picnic.json` by hand.
+
+Sources: Cyprus Department of Forests picnic-site list, monopatia.info, OpenStreetMap (© OpenStreetMap contributors, ODbL) and travel guides, merged December 2026.
