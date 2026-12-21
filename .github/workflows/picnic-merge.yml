@@ -1,5 +1,6 @@
 # When the repo owner approves a PR opened by picnic-apply.yml (branch picnic/issue-<n>),
-# squash-merge it. "Closes #<n>" in its body then closes the issue.
+# squash-merge it and close issue <n>. ("Closes #<n>" in the PR body doesn't close it here:
+# GitHub skips closing keywords when the merge is made with the workflow's GITHUB_TOKEN.)
 name: Picnic merge
 
 on:
@@ -18,10 +19,12 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
+      issues: write
     env:
       GH_TOKEN: ${{ github.token }}
       PR: ${{ github.event.pull_request.number }}
       HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      HEAD_REF: ${{ github.event.pull_request.head.ref }}
       REVIEWED_SHA: ${{ github.event.review.commit_id }}
     steps:
       - name: Merge the approved PR
@@ -31,3 +34,6 @@ jobs:
             echo "The PR changed after the approval; not merging." >&2; exit 1
           fi
           gh pr merge "$PR" --repo "$GITHUB_REPOSITORY" --squash --delete-branch --match-head-commit "$HEAD_SHA"
+          issue="${HEAD_REF#picnic/issue-}"
+          case "$issue" in (""|*[!0-9]*) echo "No issue number in $HEAD_REF" >&2; exit 1;; esac
+          gh issue close "$issue" --repo "$GITHUB_REPOSITORY" --reason completed --comment "Applied in #$PR."
