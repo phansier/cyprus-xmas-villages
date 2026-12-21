@@ -28,7 +28,14 @@ body:
     id: features
     attributes:
       label: Features
-      description: Tick what the site has. Leave "(unknown)" if you're not sure.
+      description: "Tick what the site has: put an x in the brackets, like [x]. Unticked means it doesn't have it."
+      value: |
+        - [ ] 🪑 Tables
+        - [ ] 🔥 Built-in grill
+        - [ ] 🚫 No fire allowed
+        - [ ] 💧 Water
+        - [ ] 🚻 WC
+        - [ ] 🛝 Kids playground
     validations:
       required: true
   - type: dropdown

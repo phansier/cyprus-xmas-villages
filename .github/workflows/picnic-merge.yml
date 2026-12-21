@@ -1,0 +1,33 @@
+# When the repo owner approves a PR opened by picnic-apply.yml (branch picnic/issue-<n>),
+# squash-merge it. "Closes #<n>" in its body then closes the issue.
+name: Picnic merge
+
+on:
+  pull_request_review:
+    types: [submitted]
+
+jobs:
+  merge:
+    if: >-
+      github.event.review.state == 'approved' &&
+      github.event.review.user.login == github.repository_owner &&
+      startsWith(github.event.pull_request.head.ref, 'picnic/issue-') &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PR: ${{ github.event.pull_request.number }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      REVIEWED_SHA: ${{ github.event.review.commit_id }}
+    steps:
+      - name: Merge the approved PR
+        run: |
+          # only merge exactly what was approved
+          if [ "$HEAD_SHA" != "$REVIEWED_SHA" ]; then
+            echo "The PR changed after the approval; not merging." >&2; exit 1
+          fi
+          gh pr merge "$PR" --repo "$GITHUB_REPOSITORY" --squash --delete-branch --match-head-commit "$HEAD_SHA"

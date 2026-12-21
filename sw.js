@@ -3,7 +3,7 @@
 //   as soon as you're online; falls back to the saved copy when offline.
 // - Everything else (JS, CSS, icons, Leaflet): served from cache, refreshed in the background.
 // Bump VERSION when changing the list below to drop old caches.
-const VERSION = "v2";
+const VERSION = "v3";
 const CACHE = `xmas-villages-${VERSION}`;
 const PRECACHE = [
   "./",
