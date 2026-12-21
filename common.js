@@ -179,3 +179,54 @@ function renderDaySwitch(el, getDate, setDate, countFn = () => null) {
 }
 
 function directionsUrl(v) { return `https://www.google.com/maps/dir/?api=1&destination=${v.lat},${v.lon}`; }
+
+// ---- repo links ----
+const REPO = "https://github.com/phansier/cyprus-xmas-villages";
+const GITHUB_ICON = `<svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>`;
+
+// ---- base map: OSM tiles locally, embedded coastline + roads + town labels when published ----
+// Returns true when the tile map is used (local dev).
+function drawBaseMap(map, el) {
+  const params = new URLSearchParams(location.search);
+  const local = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && !params.has("outline"); // ?outline = test published look
+  if (local) {
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom: 18, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+    }).addTo(map);
+    return true;
+  }
+  el.classList.add("outline-map");
+  // coastline first, then roads + Green Line on top of it
+  fetch("data/cyprus.json").then(r => r.json()).then(island => {
+    // one shape per piece, so overlapping pieces don't cancel each other out (even-odd fill)
+    const geo = { type: "FeatureCollection", features: island.geometry.coordinates.map(c =>
+      ({ type: "Feature", properties: {}, geometry: { type: "Polygon", coordinates: c } })) };
+    // two passes: a wide coast-coloured outline, then the land fill on top, which hides
+    // the seams between the pieces (Republic, north, British bases, buffer zone)
+    L.geoJSON(geo, { interactive: false, style: { className: "coast", weight: 3.5 } }).addTo(map);
+    L.geoJSON(geo, { interactive: false, style: { className: "land", weight: 1.6 } }).addTo(map);
+    return fetch("data/roads.json").then(r => r.json());
+  }).then(net => {
+    const roadPane = map.createPane("roads"); roadPane.style.zIndex = 410; roadPane.style.pointerEvents = "none";
+    // B roads under A roads
+    [...net.roads].sort((a, b) => (a.ref[0] === "A") - (b.ref[0] === "A")).forEach(r => {
+      const motorway = r.ref[0] === "A";
+      L.polyline(r.lines, { pane: "roads", interactive: false, className: motorway ? "road-a" : "road-b",
+        weight: motorway ? 3 : 1.6, smoothFactor: 1 }).addTo(map);
+      // one label on the longest piece, at its middle point
+      const longest = r.lines.reduce((a, b) => (b.length > a.length ? b : a));
+      const mid = longest[Math.floor(longest.length / 2)];
+      L.marker(mid, { pane: "roads", interactive: false, keyboard: false,
+        icon: L.divIcon({ className: "road-ref", html: `<span class="${motorway ? "a" : "b"}">${r.ref}</span>`, iconSize: [0, 0] }) }).addTo(map);
+    });
+    if (net.green_line) {
+      L.polyline(net.green_line, { pane: "roads", interactive: false, className: "green-line", weight: 2.5, dashArray: "6 5" }).addTo(map);
+    }
+  }).catch(() => {});
+  [["Nicosia", 35.17, 33.36], ["Limassol", 34.69, 33.04], ["Larnaca", 34.92, 33.63], ["Paphos", 34.77, 32.42],
+   ["Ayia Napa", 34.99, 34.0], ["Polis", 35.035, 32.43], ["Kyrenia", 35.335, 33.32], ["Famagusta", 35.12, 33.94],
+   ["▲ Troodos", 34.936, 32.87]].forEach(([n, la, lo]) =>
+    L.marker([la, lo], { interactive: false, keyboard: false,
+      icon: L.divIcon({ className: "town", html: `<span>${n}</span>`, iconSize: [0, 0] }) }).addTo(map));
+  return false;
+}

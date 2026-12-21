@@ -1,0 +1,47 @@
+name: New picnic site
+description: Suggest a picnic site that is missing from the picnic map (beta).
+title: "New picnic site: "
+labels: ["picnic"]
+body:
+  - type: input
+    id: name
+    attributes:
+      label: Name
+      placeholder: "e.g. Platania picnic site"
+    validations:
+      required: true
+  - type: input
+    id: place
+    attributes:
+      label: Where is it?
+      placeholder: "Nearest village or road, district"
+    validations:
+      required: true
+  - type: input
+    id: coords
+    attributes:
+      label: Coordinates (lat, lon)
+      description: "In Google Maps, long-press the spot and copy the numbers, e.g. 34.9480, 32.9291."
+    validations:
+      required: true
+  - type: textarea
+    id: features
+    attributes:
+      label: Features
+      description: Tick what the site has. Leave "(unknown)" if you're not sure.
+    validations:
+      required: true
+  - type: dropdown
+    id: evidence
+    attributes:
+      label: How do you know?
+      options:
+        - I was there
+        - A sign or official source (link below)
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: links
+    attributes:
+      label: Links, photos or notes (optional)

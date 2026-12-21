@@ -3,18 +3,21 @@
 //   as soon as you're online; falls back to the saved copy when offline.
 // - Everything else (JS, CSS, icons, Leaflet): served from cache, refreshed in the background.
 // Bump VERSION when changing the list below to drop old caches.
-const VERSION = "v1";
+const VERSION = "v2";
 const CACHE = `xmas-villages-${VERSION}`;
 const PRECACHE = [
   "./",
   "index.html",
+  "picnic.html",
   "common.js",
+  "picnic.js",
   "style.css",
   "manifest.webmanifest",
   "data/villages.json",
   "data/truck.json",
   "data/cyprus.json",
   "data/roads.json",
+  "data/picnic.json",
   "icons/icon.svg",
   "icons/icon-192.png",
   "icons/apple-touch-icon.png",
@@ -35,14 +38,21 @@ self.addEventListener("activate", e => {
 
 const isFresh = req => req.mode === "navigate" || /\/data\/[^/]+\.json$/.test(new URL(req.url).pathname);
 
+// Pages are cached under their own address (without ?query), so picnic.html offline isn't the home page.
+const pageKey = req => {
+  const u = new URL(req.url);
+  return /\/(index\.html)?$/.test(u.pathname) ? "./" : u.origin + u.pathname;
+};
+
 async function networkFirst(req) {
   const cache = await caches.open(CACHE);
+  const key = req.mode === "navigate" ? pageKey(req) : req;
   try {
     const res = await fetch(req, { cache: "no-cache" });
-    if (res.ok) cache.put(req.mode === "navigate" ? "./" : req, res.clone());
+    if (res.ok) cache.put(key, res.clone());
     return res;
   } catch (err) {
-    return (await cache.match(req.mode === "navigate" ? "./" : req, { ignoreSearch: true })) || Response.error();
+    return (await cache.match(key, { ignoreSearch: true })) || (await cache.match("./")) || Response.error();
   }
 }
 

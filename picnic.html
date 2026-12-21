@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Cyprus picnic sites (beta)</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#b3261e">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar" id="topbar">
+  <h1><a href="picnic.html">🔥 Cyprus picnic sites</a><span class="beta">Beta</span></h1>
+  <span class="spacer"></span>
+  <a class="iconbtn" href="./" title="Christmas villages" aria-label="Christmas villages">🎄</a>
+  <a class="iconbtn" id="ghLink" target="_blank" rel="noopener" title="Source on GitHub" aria-label="Source on GitHub"></a>
+  <div class="row2"><a class="toplink" id="issuesLink" target="_blank" rel="noopener">Report a problem (GitHub Issues)</a>
+  <span class="offline-badge" id="offline" hidden>Offline · saved data</span></div>
+  <div class="chips" id="chips"></div>
+</header>
+
+<main class="layout" id="mapView">
+  <div id="map"></div>
+  <aside class="side">
+    <details class="legend" id="legend" open>
+      <summary>Legend</summary>
+      <ul id="legendList"></ul>
+    </details>
+    <div class="side-tools"><a class="btn ghost" id="addSite" target="_blank" rel="noopener">＋ Suggest a new site</a></div>
+    <div class="side-head" id="sideHead"></div>
+    <ul class="vlist" id="plist"></ul>
+    <div class="side-head" id="credits"></div>
+  </aside>
+</main>
+
+<script>
+if ("serviceWorker" in navigator && (!/^(localhost|127\.0\.0\.1)$/.test(location.hostname) || /[?&]sw\b/.test(location.search))) {
+  addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
+}
+(function () {
+  const show = () => { const b = document.getElementById("offline"); if (b) b.hidden = navigator.onLine; };
+  addEventListener("online", show); addEventListener("offline", show); show();
+})();
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="common.js"></script>
+<script src="picnic.js"></script>
+</body>
+</html>
