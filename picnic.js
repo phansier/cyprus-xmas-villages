@@ -4,7 +4,8 @@ const FEATS = [
   { k: "tables",     icon: "🪑", label: "Tables" },
   { k: "grill",      icon: "🔥", label: "Built-in grill" },
   { k: "no_fire",    icon: "🚫", label: "No fire allowed" },
-  { k: "water",      icon: "💧", label: "Drinking water" },
+  { k: "water",      icon: "💧", label: "Water" },
+  { k: "wc",         icon: "🚻", label: "WC" },
   { k: "playground", icon: "🛝", label: "Kids playground" },
 ];
 // filter chips: a feature key, or "checked" for verified sites only
@@ -12,14 +13,15 @@ const FILTERS = [
   { k: "grill", icon: "🔥", label: "Grill" },
   { k: "no_fire", icon: "🚫", label: "No fire" },
   { k: "water", icon: "💧", label: "Water" },
+  { k: "wc", icon: "🚻", label: "WC" },
   { k: "playground", icon: "🛝", label: "Playground" },
   { k: "checked", icon: "✓", label: "Checked only" },
 ];
 
 const gmapsUrl = s => `https://www.google.com/maps/search/?api=1&query=${s.lat},${s.lon}`;
 const qs = o => Object.entries(o).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join("&");
-const featList = s => FEATS.map(f =>
-  `- [${s[f.k] === true ? "x" : " "}] ${f.icon} ${f.label}${s[f.k] == null ? " (unknown)" : ""}`).join("\n");
+// issue checklist: ticked = the site has it, unticked = it doesn't (scripts/picnic_apply.py reads it back)
+const featList = s => FEATS.map(f => `- [${s[f.k] === true ? "x" : " "}] ${f.icon} ${f.label}`).join("\n");
 const fixUrl = s => `${REPO}/issues/new?` + qs({
   template: "picnic-site.yml", title: `Picnic site: ${s.name}`,
   site_id: s.id, name: s.name, coords: `${s.lat}, ${s.lon}`, features: featList(s),

@@ -66,15 +66,25 @@ Icons: `icons/icon.svg` is the source; PNG sizes were rendered from it.
 ```json
 {"id": "platania", "name": "Platania", "name_el": "Πλατάνια", "district": "Nicosia", "region": "republic",
  "lat": 34.948036, "lon": 32.92907, "official": true, "status": "draft", "checked_on": null,
- "tables": true, "grill": true, "no_fire": false, "water": true, "playground": true,
+ "tables": true, "grill": true, "no_fire": false, "water": true, "wc": true, "playground": true,
  "capacity": 2900, "elevation_m": 1120, "notes": "", "sources": ["forestry", "monopatia", "osm"]}
 ```
 
-- Features (`tables`, `grill`, `no_fire`, `water`, `playground`): `true`, `false` or `null` (unknown). Only `true` shows an icon.
+- Features (`tables`, `grill`, `no_fire`, `water`, `wc`, `playground`): `true`, `false` or `null` (unknown). Only `true` shows an icon. `wc` was seeded for the 18 sites whose sources mention toilets.
 - `status`: every site starts as `"draft"`. After checking a site on the ground, set `"status": "checked"` and `"checked_on": "YYYY-MM-DD"`.
 - `official`: on the Cyprus Department of Forests picnic-site list. `tables` was set to `true` for those 45 sites; the rest are unknown.
 - `id` must stay stable: issue links use it. Open a site directly with `picnic.html#<id>`.
 
-Corrections and new sites come in as GitHub issues (label `picnic`), from the forms in `.github/ISSUE_TEMPLATE/`. The map's "Suggest a correction" button pre-fills the form with the site's id, name, coordinates and features. Apply accepted changes to `data/picnic.json` by hand.
+Corrections and new sites come in as GitHub issues (label `picnic`), from the forms in `.github/ISSUE_TEMPLATE/`. The map's "Suggest a correction" button pre-fills the form with the site's id, name, coordinates and features (ticked `[x]` = has it, unticked = doesn't).
+
+### Applying an issue
+
+1. Read the issue; edit its text if something needs fixing (the features list is applied exactly as ticked).
+2. Comment `/apply` on it, or `/apply checked` if it was checked on the ground (sets `status: "checked"` and today's `checked_on`).
+   Only the repo owner's comment does anything; anyone else's is ignored.
+3. The **Picnic apply** workflow runs `scripts/picnic_apply.py`, which edits `data/picnic.json`, and opens a PR from `picnic/issue-<n>`. If the issue can't be parsed, it comments the error instead.
+4. Review the diff and **approve** the PR. The **Picnic merge** workflow then squash-merges it, which closes the issue.
+
+Run the script by hand: `gh issue view <n> --json number,title,body > issue.json && python3 scripts/picnic_apply.py issue.json [--checked]`.
 
 Sources: Cyprus Department of Forests picnic-site list, monopatia.info, OpenStreetMap (© OpenStreetMap contributors, ODbL) and travel guides, merged December 2026.

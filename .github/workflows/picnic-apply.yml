@@ -1,0 +1,66 @@
+# The repo owner comments "/apply" (or "/apply checked") on a picnic issue:
+# scripts/picnic_apply.py edits data/picnic.json and a PR is opened from picnic/issue-<n>.
+# Comments from anyone else are ignored. Approving the PR merges it (picnic-merge.yml).
+name: Picnic apply
+
+on:
+  issue_comment:
+    types: [created]
+
+concurrency:
+  group: picnic-apply-${{ github.event.issue.number }}
+
+jobs:
+  apply:
+    if: >-
+      !github.event.issue.pull_request &&
+      startsWith(github.event.comment.body, '/apply') &&
+      github.event.comment.user.login == github.repository_owner &&
+      contains(github.event.issue.labels.*.name, 'picnic')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      N: ${{ github.event.issue.number }}
+      COMMENT: ${{ github.event.comment.body }}
+      TITLE: ${{ github.event.issue.title }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Apply the issue to data/picnic.json
+        id: apply
+        run: |
+          # read the issue fresh, so edits made to it before /apply count
+          gh issue view "$N" --json number,title,body > "$RUNNER_TEMP/issue.json"
+          flag=""
+          if printf '%s' "$COMMENT" | head -n1 | grep -qiw checked; then flag="--checked"; fi
+          if python3 scripts/picnic_apply.py "$RUNNER_TEMP/issue.json" $flag > "$RUNNER_TEMP/summary.md" 2> "$RUNNER_TEMP/error.txt"; then
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          else
+            { echo "Couldn't apply this issue:"; echo; sed 's/^/> /' "$RUNNER_TEMP/error.txt"; echo; echo "Edit the issue and comment \`/apply\` again."; } > "$RUNNER_TEMP/comment.md"
+            gh issue comment "$N" --body-file "$RUNNER_TEMP/comment.md"
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Open or update the PR
+        if: steps.apply.outputs.ok == 'true'
+        run: |
+          branch="picnic/issue-$N"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$branch"
+          git commit -am "Picnic: apply #$N"
+          git push --force origin "$branch"
+          { cat "$RUNNER_TEMP/summary.md"; echo; echo "Closes #$N"; echo; echo "Approve this PR to merge it."; } > "$RUNNER_TEMP/body.md"
+          url=$(gh pr list --head "$branch" --state open --json url --jq '.[0].url')
+          if [ -n "$url" ]; then
+            gh pr edit "$url" --body-file "$RUNNER_TEMP/body.md"
+          else
+            url=$(gh pr create --base main --head "$branch" --title "Picnic: $TITLE" --body-file "$RUNNER_TEMP/body.md")
+          fi
+          gh issue comment "$N" --body "Data change ready for review: $url"

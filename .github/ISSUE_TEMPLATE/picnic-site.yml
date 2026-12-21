@@ -31,14 +31,14 @@ body:
     id: features
     attributes:
       label: Features
-      description: Tick what the site has. "(unknown)" means we don't know yet.
+      description: "Ticked [x] = the site has it, unticked [ ] = it doesn't. Filled in from the map: fix what's wrong."
     validations:
       required: true
   - type: textarea
     id: change
     attributes:
       label: What should change?
-      placeholder: "e.g. There is no drinking water any more; the grills were removed in 2026."
+      placeholder: "e.g. There is no water any more; the grills were removed in 2026."
     validations:
       required: true
   - type: dropdown
